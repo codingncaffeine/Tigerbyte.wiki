@@ -59,7 +59,12 @@ flow (`BR`/`JMP`/`CALL`/`CALS`/`RET`/`IRET`/`DBNZ`) with 16 condition codes.
 
 ## Cycle timing
 
-Per-instruction cycle counts are not published anywhere authoritative; the values in
-circulation are educated guesses, and the wrong clock speed compounds the uncertainty.
-Tigerbyte treats timing as approximate and tunable; it is the main remaining accuracy
-frontier (and it couples directly into the sound, below).
+The clock itself is settled: **4.9152 MHz**, proven by back-solving the official SDK's
+calibrated delay loops (the same loops give exact hardware cycle counts for the instructions
+they use — `DECW`=8, `BR`-taken=8, …). That's the anchor everything else is checked against.
+
+Tigerbyte uses a **per-instruction cycle table** (not a flat per-instruction guess), with the
+SDK-confirmed values pinned. Closing the rest to hardware-exact is the main remaining accuracy
+frontier: the fully authoritative per-opcode/per-addressing-mode table lives only in the Sharp
+datasheet's instruction-set pages, which is the transcription target. Timing couples directly
+into the sound (the DAC rate is driven by Timer 1), so this is where audio fidelity is won.

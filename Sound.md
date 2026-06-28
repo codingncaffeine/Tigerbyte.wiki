@@ -9,9 +9,11 @@ emulators flag their Game.com audio as imperfect.
 - **SG0 / SG1 — wavetable.** Each plays a 32-step, 4-bit waveform (16 bytes of register space)
   at a rate set by a 12-bit period; the tone frequency is `2,764,800 / period / 32` Hz. Each
   channel has a 5-bit output level. These produce the beeps, blips, and chiptune-style melodies.
-- **SG2 — noise.** A high-rate "almost periodic" noise channel. It exists in the registers but
-  isn't implemented anywhere, including the reference emulators — there's no known-good model
-  to copy.
+- **SG2 — noise.** A high-rate "almost periodic" noise channel clocked by a time-constant
+  register. Long left unimplemented everywhere — MAME and the other emulators leave it silent.
+  **Tigerbyte generates it** (an LFSR-based "false noise"), so noise sound effects play; the
+  exact tap configuration is being refined against hardware, but it's the one channel that sets
+  us apart from the prior emulation.
 - **SGDA — 8-bit DAC.** A direct write-the-sample output. **Most games use this** for streamed
   music and speech (ADPCM decoded at 8 kHz), with the other channels stopped. The boot sound
   plays through here.
@@ -30,9 +32,15 @@ feature.
 
 ## In Tigerbyte
 
-The current implementation generates the two wavetable channels (phase accumulators stepping
-through the 4-bit tables, scaled by level) and the DAC, mixed to stereo each frame and delivered
-through the libretro audio callback. The boot sound plays. It is a **first pass**: the DAC is
-sampled once per frame rather than streamed at sub-frame resolution, and the TIM1 coupling above
-means pitch is approximate. Improving it is tied to the cycle-accuracy work described in
-[[Interrupts & Timers|Interrupts-and-Timers]].
+All four sources are generated — both wavetable channels, the streaming DAC, and the **SG2
+noise channel that no other emulator implements** — mixed to stereo and delivered through the
+libretro audio callback. The DAC and wavetable are correctly made mutually exclusive (the
+hardware's channel gating), and the wavetable pitch uses the hardware-correct clock rather than
+the value MAME derives from its wrong crystal.
+
+The remaining work is the DAC's timing fidelity, and it's measured against a **clean recording
+of the real console's boot jingle** — captured, then compared band-by-band against Tigerbyte's
+output. That spectral comparison (not another emulator's output) is what tells us how close we
+are, and it ties directly into the cycle-accuracy work in
+[[Interrupts & Timers|Interrupts-and-Timers]] — the DAC rate is Timer-1-driven, so the audio
+gets exact when the timing does.

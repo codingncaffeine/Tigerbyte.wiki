@@ -1,53 +1,62 @@
-# Reverse-Engineering with Lockstep
+# Accuracy & Reverse-Engineering
 
-The single most valuable technique in building this core was **lockstep tracing against a
-reference emulator**. If you're writing a CPU emulator for an under-documented machine, this is
-the tool that turns "it's stuck somewhere in 20,000 instructions" into "instruction N, this
-register is wrong."
+The Game.com is one of the least-documented consoles ever sold, so Tigerbyte is built from
+original reverse-engineering. The thing that separates it from the handful of prior attempts
+is the **accuracy bar we hold it to: real hardware, not another emulator.**
 
-## The idea
+## The bar is hardware, not MAME
 
-Run a known-good emulator and your own emulator over the **exact same ROM**, dump a
-per-instruction trace from each, and diff them. The first instruction where the program counters
-disagree is — almost always — the exact instruction your CPU got wrong.
+There is exactly one prior emulation of this machine of note — MAME's `gamecom` driver — and
+it is a genuinely useful artifact. But it is explicitly **not** our benchmark for "correct,"
+because measuring against it would cap us at *its* accuracy, and that accuracy is openly
+limited:
 
-For the Game.com the reference was MAME's `gamecom` driver (whose SM8500 CPU code is BSD-3 and
-which Tigerbyte's implementation credits). MAME can dump a CPU trace from its debugger:
+- Its CPU runs at the **wrong clock** — 5.5296 MHz, where the real machine is **4.9152 MHz**
+  (we'll come back to how that's known).
+- Its own CPU source says the per-instruction cycle counts were "educated guesses … through
+  looking at binary data," and its issue tracker flags them as wrong.
+- It doesn't implement the sound **noise channel at all**.
 
-```
-mame gamecom -debug -debugscript trace.do ...
-# trace.do:
-trace boot.tr,maincpu,noloop
-go
-```
+So treating "matches MAME" as success would bake those errors in. Instead the references that
+actually decide whether Tigerbyte is right are:
 
-Two non-obvious things matter:
+1. **The official Game.com SDK.** Its calibrated delay routines have known real-world
+   durations — a `20 ms` busy-loop, for instance — so back-solving them yields *hardware* cycle
+   counts. That loop is what proves the clock is **4.9152 MHz exactly** and pins down individual
+   instruction timings (`DECW`=8, `BR`-taken=8, …), independent of any emulator.
+2. **The Sharp SM8521 datasheet** — the register map, timer/interrupt behavior, sound generator,
+   and the authoritative instruction-timing table.
+3. **Direct capture from a real console.** Audio and video recorded off hardware, compared
+   sample-by-sample. The sound work is tuned against a clean recording of the real boot jingle,
+   measured spectrally — the console is the arbiter, not a second emulator's output.
 
-- **Use `noloop`.** By default the trace collapses repeated loops into a `(loops for N
-  instructions)` marker. That desynchronizes a naive line-by-line diff and produces a *fake*
-  divergence. (This genuinely cost an hour before the penny dropped.)
-- **Diff only the program counter** (the leading `XXXX:` of each line), since the two
-  emulators' disassembly text differs cosmetically. Matching PCs means matching control flow;
-  the first mismatch is the bug.
+## Lockstep — the scaffolding, not the structure
 
-## What it found, in minutes
+Early on, one technique was worth its weight: diff a per-instruction program-counter trace from
+a known-running emulator against ours, and the first divergence is the instruction your CPU
+decoded wrong. Run over the same ROM, it turned "stuck somewhere in 20,000 instructions" into
+"instruction N, here." It found, in minutes, a word-ALU opcode group decoding with the wrong
+operand length — a two-line fix that had been silently corrupting a kernel table far downstream.
 
-After wiring up the lockstep, the traces matched for thousands of instructions and then diverged
-at one instruction: a word-ALU opcode group was decoding with the **wrong operand length** (one
-byte instead of two), because it had been given a different addressing form than its 8-bit
-sibling. Two-line fix. That single bug had been silently corrupting a table the kernel builds,
-which is why the boot "hung" far downstream with no obvious cause — exactly the kind of thing
-that's near-impossible to find by inspection but trivial to find by lockstep.
+That is real and it mattered — but it is **bootstrapping, not a measure of quality**. It only
+checks the *decoder* (control flow is decode-correct regardless of timing), and it only checks
+it against MAME. It got the CPU on its feet so the hardware-grounded work could begin. (One
+gotcha if you try it: dump the trace with `noloop`, or the collapsed-loop markers desync the
+diff and fake a divergence.)
 
-The same diff also *cleared* a suspected bug: a "stuck" cartridge boot turned out to match the
-reference exactly — the reference doesn't auto-launch a cartridge either, so the behavior was
-correct, not broken. Lockstep tells you what's wrong **and** confirms what's right.
+## Where Tigerbyte already passes MAME
 
-## Caveats
+This is the part the bar above makes possible:
 
-- Lockstep is exact only for **deterministic** execution. Once interrupts start firing, the two
-  emulators' timing diverges (different cycle counts → interrupts land on different
-  instructions), so the clean diff window is the boot/init phase before the first interrupt.
-  That's still tens of thousands of instructions — more than enough to shake out CPU bugs.
-- It validates the **CPU**, not the peripherals; for those you still read the reference's source
-  and reason about the hardware.
+- **Correct CPU clock** (4.9152 MHz), proven from the SDK — not inherited from MAME's wrong one.
+- **Per-instruction cycle counts**, cross-checked against the SDK's hardware-confirmed values.
+- **The SG2 noise channel implemented** — silent in MAME and every other emulator; Tigerbyte
+  generates it (an LFSR-based "false noise"), so noise sound effects actually play.
+- **Audio validated against a hardware recording**, not against another emulator's guess.
+
+## The standard going forward
+
+Accuracy is a claim that needs proof, so the plan is a real conformance effort: author
+SM8521 test ROMs (the SDK ships an assembler), keep building out hardware A/V captures, and
+finish transcribing the datasheet's instruction-timing table. The goal isn't to match the
+prior emulator — it's to be the reference the next one measures *itself* against.

@@ -51,5 +51,5 @@ what makes it run.
 Inserting a cartridge changes the boot path: the kernel probes the cartridge slot (via a
 port-select bit) and presents the cartridge on the menu. It does **not** auto-launch — the
 machine boots to the shell and the player selects the cartridge to start it, exactly as on
-hardware. Confirmed by lockstep: the kernel's bank registers never map a cartridge page on
-their own; launching a title is a menu action.
+hardware — the kernel's bank registers never map a cartridge page on their own, so launching a
+title is a menu action, not an automatic jump.

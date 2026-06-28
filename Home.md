@@ -30,8 +30,9 @@ start here.
   that drive the kernel.
 - [[Sound|Sound]] — the wavetable channels and the streaming DAC.
 
-## How it was built
+## Accuracy & how it was built
 
-- [[Reverse-Engineering with Lockstep|Reverse-Engineering-with-Lockstep]] — the single most
-  useful technique: validating the CPU instruction-for-instruction against a reference, and
-  how it found real bugs in minutes.
+- [[Accuracy & Reverse-Engineering|Reverse-Engineering-with-Lockstep]] — the accuracy bar is
+  **real hardware**, not another emulator: the official SDK's timing routines, the datasheet,
+  and direct console captures. Where Tigerbyte already passes MAME (correct clock, the noise
+  channel), and how lockstep bootstrapped the CPU early on.
