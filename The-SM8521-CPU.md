@@ -14,10 +14,11 @@ summary plus reverse-engineering.
   machine almost exactly **4/3 faster** than a cycle model anchored to those loops — either
   the console drives the part past its rated 5 MHz, or the opcodes the SDK loops don't cover
   are collectively cheaper than the reconstructed counts. Tigerbyte therefore defaults to a
-  **calibrated effective clock of 6.35 MHz**, which reproduces a real console's boot-jingle
-  tempo to a fraction of a percent (verified by ear and by span measurement); a core option
-  offers fine steps around it plus the nominal and 5.5296 MHz values for measurement work.
-  Settling which explanation is true needs instruction-level measurements on real hardware.
+  **calibrated effective clock of 6.30 MHz**, which reproduces a real console's boot-jingle
+  tempo exactly (verified by ear and by span measurement against two independent recordings);
+  a core option offers fine steps around it plus the nominal and 5.5296 MHz values for
+  measurement work. Settling which explanation is true needs instruction-level measurements
+  on real hardware.
 - **67 instructions** across the full 256-byte opcode space, with **23 addressing modes**.
   Instructions are variable length (1–4 bytes), so getting each opcode's length exactly
   right is essential.
