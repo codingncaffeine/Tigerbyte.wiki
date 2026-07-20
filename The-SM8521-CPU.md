@@ -9,9 +9,14 @@ summary plus reverse-engineering.
 ## Core model
 
 - **8-bit data, 16-bit address space** (64 KB).
-- **Clock: 4.9152 MHz** (a 9.8304 MHz crystal divided by two). Note that at least one
-  well-known emulator hardcodes 5.5296 MHz, which is about 12.5% too fast; the 4.9152 MHz
-  figure is supported by timing loops in the official development kit.
+- **Clock: 4.9152 MHz nominal** (a 9.8304 MHz crystal divided by two), supported by timing
+  loops in the official development kit. **But**: real-console boot recordings pace the whole
+  machine almost exactly **4/3 faster** than a cycle model anchored to those loops — either
+  the console drives the part past its rated 5 MHz, or the opcodes the SDK loops don't cover
+  are collectively ~25% cheaper than the reconstructed counts. Tigerbyte therefore defaults
+  to a **calibrated effective clock of 6.5536 MHz** (a core option offers the nominal and
+  5.5296 MHz values for measurement work). Settling which explanation is true needs
+  instruction-level measurements on real hardware.
 - **67 instructions** across the full 256-byte opcode space, with **23 addressing modes**.
   Instructions are variable length (1–4 bytes), so getting each opcode's length exactly
   right is essential.
