@@ -57,13 +57,25 @@ counter resets and the timer's interrupt is raised (if enabled).
 
 ### The divisor trap
 
-The datasheet's prescaler table (fCK/2, fCK/1024, … fCK/65536) describes the timer's
-**output square wave**, which *inverts on each coincidence*. Coincidences — and therefore
-interrupts — happen at **twice** those rates. Reading the table as interrupt rates leaves
-every timer an octave slow; the effect is well known from other emulators of this chip
-("countdown goes twice as fast as it should"). Tigerbyte's rates are pinned empirically: the
-kernel programs prescaler-select 0 with time-constant 208 for its audio heartbeat, and only
-the doubled rate (fCK/208 ≈ 23.6 kHz) reproduces a real console recording's pitch and length.
+The datasheet's prescaler table (fCK/2, fCK/1024, … fCK/65536) is ambiguous two ways, and
+both resolutions are pinned empirically against real-console recordings:
+
+- **Select 0 is the direct tap.** The kernel programs sel 0 / time-constant 208 for its
+  audio heartbeat, and only 4.9152 MHz/208 ≈ 23.6 kHz reproduces the boot recording's
+  pitch and length — reading "fCK/2" as a divisor leaves it an octave slow (the well-known
+  "countdown goes twice as fast as it should" confusion in other emulators of this chip).
+- **Selects 1+ are table-exact** (/1024 onward). Game music engines tick on these slow
+  taps (a typical menu tune runs sel 1 / TC 24 = 200 Hz), and halving them plays music at
+  2–3× speed. The boot jingle's inter-phrase gap length independently confirms the sel-1
+  rate.
+
+### The timer block is crystal-fed
+
+Timer rates do **not** follow the CPU clock. With the CPU-speed calibration dialed up or
+down, music tempo on real hardware stays fixed — so Tigerbyte clocks the timers and the
+sound generator from the fixed 4.9152 MHz crystal rate regardless of the CPU-speed option.
+(This is also what makes the CPU-speed option safe to tune per game: it changes game
+pacing and CPU throughput, never the soundtrack.)
 
 **Timer 1 is the kernel's heartbeat** — its interrupt service routine drives the menu
 animation, the event queue, and the streamed audio, so a game that "boots but never
