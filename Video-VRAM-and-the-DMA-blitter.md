@@ -53,6 +53,18 @@ run forwards or backwards and Y able to count up or down. Getting this blitter r
 makes the marquee titles (the ones with real sprite work) render correctly.
 
 
+
+### Blits start at the HALT, not the start bit
+
+The datasheet's protocol is explicit and easy to skim past: *"set the DMA start bit to '1'
+and execute HALT instruction, then DMA transfer starts."* The start bit **arms** the
+transfer; the blitter takes the bus when the CPU halts — and games legitimately keep
+writing blit registers between the two. An emulator that executes the blit at the start-bit
+write snapshots those registers too early and runs a different blit than the hardware
+(observed in the wild: a platformer's terrain painted with stale coordinates — the ground
+simply never appeared). Arm on the start bit, snapshot and run at the HALT, and complete
+with the DMA interrupt that wakes the CPU.
+
 ### The page-select trap (DMVP)
 
 The blitter's page register (`DMVP`) is easy to misread: **bit 0 names the VRAM
