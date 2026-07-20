@@ -52,4 +52,16 @@ palette byte, and written into the destination's 4-pixels-per-byte packing — w
 run forwards or backwards and Y able to count up or down. Getting this blitter right is what
 makes the marquee titles (the ones with real sprite work) render correctly.
 
+
+### The page-select trap (DMVP)
+
+The blitter's page register (`DMVP`) is easy to misread: **bit 0 names the VRAM
+participant's page**, and **bit 1 only means anything for VRAM → VRAM copies** (which move
+bit-0-page → bit-1-page). Reading "destination = bit 1" for *every* mode looks correct for a
+long time — the shell and most games always set both bits equal — until a title
+double-buffers with split bits, and then all of its ROM-source blits land on the hidden
+page: an entire layer (a platformer's ground, in the wild) renders invisibly while
+everything else looks fine. At least one other emulator of this chip carries the same
+misreading.
+
 When a blit finishes it raises the DMA interrupt — see [[Interrupts & Timers|Interrupts-and-Timers]].
