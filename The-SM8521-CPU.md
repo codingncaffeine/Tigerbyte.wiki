@@ -63,8 +63,18 @@ The clock itself is settled: **4.9152 MHz**, proven by back-solving the official
 calibrated delay loops (the same loops give exact hardware cycle counts for the instructions
 they use — `DECW`=8, `BR`-taken=8, …). That's the anchor everything else is checked against.
 
-Tigerbyte uses a **per-instruction cycle table** (not a flat per-instruction guess), with the
-SDK-confirmed values pinned. Closing the rest to hardware-exact is the main remaining accuracy
-frontier: the fully authoritative per-opcode/per-addressing-mode table lives only in the Sharp
-datasheet's instruction-set pages, which is the transcription target. Timing couples directly
-into the sound (the DAC rate is driven by Timer 1), so this is where audio fidelity is won.
+A long-standing hope was that the Sharp datasheet hides a full per-instruction cycle table.
+It does not — all 56 pages are accounted for, and the instruction-set section lists functions
+only. What the datasheet *does* document is the **bus-access timing model** (2 cycles per
+byte access, with the opcode fetch overlapped into the previous instruction's execution), and
+that model exactly reproduces every known anchor, including the datasheet's own worked
+example (`MOV R,r` = 4 cycles) and the SDK loop values.
+
+Tigerbyte therefore derives most instructions' cycles **from their actual bus accesses**, and
+keeps an explicit table only where the bus rule can't see the cost: branches and calls carry
+taken/not-taken and stack-width variants (`BR` 8 taken / 4 not — the taken case is
+SDK-proven), and `MULT`/`DIV`/interrupt entry carry internal sequencing costs calibrated
+against a real-hardware recording. A regression tool (`tools/cycle_test.c`) executes the
+SDK's hardware-calibrated 20 ms delay loop and fails the build if the model drifts. Timing
+couples directly into the sound (the DAC rate is Timer-1-driven), so this is where audio
+fidelity is won.
